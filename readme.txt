@@ -1,66 +1,70 @@
-Models API - Project Summary & Setup Guide
-==========================================
+PulseChat AI - Project Summary & Complete Setup Guide
+======================================================
 
 1. What Was Done in This Project
 --------------------------------
 A. FastAPI + Uvicorn + Docker Setup
+- requirements.txt, Dockerfile, docker-compose.yml, .dockerignore:
+  - Dockerized FastAPI service running Uvicorn on port 8000.
+  - Added .venv local virtual environment setup.
+
+B. Multi-Model AI Gateway (Idea 1)
+- core/config.py:
+  - Mapped local model paths ("gemma" -> AIModel/gamma, "llama" -> AIModel/llama).
+  - Configured DEFAULT_MAX_NEW_TOKENS, DEFAULT_TEMPERATURE, and optional MODELS_API_KEY.
+- schemas/chat.py:
+  - Added ChatRequest, GatewayChatRequest, and ChatResponse schemas.
+- utility/utilities.py:
+  - Added verify_api_key(), lazy-loaded _MODEL_CACHE, _prepare_inputs(),
+    generate_reply(), stream_reply() (real-time token streaming), and handle_chat().
+- apps/gemma_api.py & apps/llama_api.py:
+  - Added /chat-gemma and /chat-llama endpoints.
+
+C. Local Vector RAG Assistant (Idea 2)
+- schemas/rag.py:
+  - Added UploadResponse, UrlUploadRequest, RagAskRequest, SourceChunk, RagAskResponse.
+- utility/rag_utils.py:
+  - Added PDF/TXT/MD text extraction, Website URL scraping (extract_text_from_url),
+    text chunking, SentenceTransformer embeddings ("all-MiniLM-L6-v2"),
+    local JSON vector store (data/rag_store.json), and NumPy Cosine Similarity search.
+- apps/rag_api.py:
+  - Added POST /rag/upload, POST /rag/add-url, and POST /rag/ask.
+
+D. Main App, CORS & Glassmorphism Web UI
 - app/main.py:
-  - Created FastAPI app ("Models API") with GET / and GET /health endpoints.
-  - Included Gemma router (gemma_router) from apps/gemma_api.py.
-- requirements.txt:
-  - Added fastapi>=0.115.0,<1.0.0 and uvicorn[standard]>=0.32.0,<1.0.0.
-- Dockerfile:
-  - Configured python:3.12-slim image, installed requirements.txt, copied ./app,
-    exposed port 8000, and set CMD to run Uvicorn:
-    uvicorn app.main:app --host 0.0.0.0 --port 8000
-- docker-compose.yml:
-  - Defined service "api" (container_name: models-fastapi) mapping port 8000:8000,
-    mounting ./app:/app/app, and running Uvicorn with --reload for development.
-- .dockerignore:
-  - Ignored __pycache__/, *.py[cod], .venv/, venv/, .env, .git/, README.md, etc.
-- README.md:
-  - Added basic Docker Compose and Docker CLI run instructions.
+  - Enabled CORSMiddleware so external project UIs can call this API.
+  - Registered gemma_router, llama_router, and rag_router.
+  - Added GET /, GET /health, GET /models, POST /v1/chat/completions.
+  - Built a Glassmorphism AI/CSE themed Web UI at GET /chat with Direct LLM
+    streaming chat, PDF/TXT/MD upload, Website URL indexing, and RAG source cards.
 
-B. Local Python Virtual Environment (.venv)
-- Created .venv using python3 -m venv .venv.
-- Installed fastapi and uvicorn[standard] into .venv from requirements.txt.
-
-C. Fixes in apps/gemma_api.py and app/main.py
-- Fixed syntax and indentation errors in apps/gemma_api.py:
-  - Moved @router.post("/chat-gemma") and def chat(...) out of class ChatRequest.
-  - Properly indented OutputToken, result, and return {"content": result} inside chat().
-  - Fixed import: from transformers import AutoTokenizer, AutoModelForCausalLM.
-  - Fixed parameter: return_dictionary=True -> return_dict=True.
-  - Fixed decode slicing: OutputToken[0][InputToken["input_ids"].shape[1]:].
-  - Fixed local model path using MODEL_PATH pointing to AIModel/gamma
-    (instead of "/AIModel/gamma", which triggered a Hugging Face Hub download error).
-- Fixed router import typo in app/main.py:
-  - Changed gemma_routwe -> gemma_router.
+E. Git & GitHub Setup
+- .gitignore:
+  - Excluded .venv/, AIModel/ (large model weights), data/, __pycache__/, and .env files.
 
 
-2. How to Run
--------------
-Option 1: Run with Docker Compose
+2. How to Run Locally (.venv + Uvicorn)
+--------------------------------------
+  cd "/home/sharna/Models Api "
+  source .venv/bin/activate
+  uvicorn app.main:app --reload --port 8001
+
+  Open in browser:
+  - Web UI:       http://localhost:8001/chat
+  - Swagger Docs: http://localhost:8001/docs
+
+
+3. How to Run with Docker Compose
+---------------------------------
   cd "/home/sharna/Models Api "
   docker compose up -d --build
 
-  Useful Docker commands:
   - View logs:  docker compose logs -f
   - Stop app:   docker compose down
 
-Option 2: Run Locally with .venv + Uvicorn
-  cd "/home/sharna/Models Api "
-  source .venv/bin/activate
-  uvicorn app.main:app --reload
 
-  Note: If Docker is already using port 8000, either run `docker compose down` first
-  or start Uvicorn on another port:
-  uvicorn app.main:app --reload --port 8001
-
-
-3. Endpoints
-------------
-- GET  /           -> {"message": "FastAPI is running with Uvicorn inside Docker!"}
-- GET  /health     -> {"status": "ok"}
-- POST /chat-gemma -> {"prompt": "..."} -> {"content": "..."}
-- Docs (Swagger):  http://localhost:8000/docs (or :8001/docs)
+4. GitHub Push Commands
+-----------------------
+  git add README.md readme.txt
+  git commit -m "Update README.md and readme.txt with full project guide"
+  git push -u origin main
